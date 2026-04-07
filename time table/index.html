@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day Scheduler • Minimal</title>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script>pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';</script>
+
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.9.0/firebase-storage-compat.js"></script>
+    <script src="firebase-config.js"></script>
+</head>
+
+<body class="light-mode">
+    <div class="app-container">
+        <header>
+            <div>
+                <h1>Schedule404.</h1>
+                <p id="current-date-header">Loading date...</p>
+            </div>
+            <div class="header-actions" style="display: flex; gap: 1rem; align-items: center;">
+                <button id="logout-btn" class="btn-secondary" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;" title="Log Out">Log Out</button>
+                <button id="theme-toggle" aria-label="Toggle theme">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" class="moon-icon">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="grid-layout">
+            <!-- Daily Tasks Widget -->
+            <section class="widget" id="tasks-widget">
+                <header class="widget-header">
+                    <h2>Daily Tasks</h2>
+                </header>
+                <div class="widget-content flex-col">
+                    <form id="task-form" class="input-group">
+                        <input type="text" id="task-input" placeholder="What needs to be done?" required
+                            autocomplete="off">
+                        <button type="submit" class="btn-primary">+</button>
+                    </form>
+                    <ul id="task-list" class="scrollable-list">
+                        <!-- Tasks dynamically injected -->
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Timer Widget -->
+            <section class="widget" id="timer-widget">
+                <header class="widget-header">
+                    <h2>Focus Timer</h2>
+                </header>
+                <div class="timer-modes">
+                    <button class="mode-btn active" data-mode="focus">Focus</button>
+                    <button class="mode-btn" data-mode="shortBreak">Short Break</button>
+                    <button class="mode-btn" data-mode="longBreak">Long Break</button>
+                </div>
+                <div class="widget-content flex-col center-content">
+                    <div class="timer-display" id="timer-display">25:00</div>
+                    <div class="timer-controls">
+                        <button id="timer-start" class="btn-primary">Start</button>
+                        <button id="timer-pause" class="btn-secondary">Pause</button>
+                        <button id="timer-reset" class="btn-secondary">Reset</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Calendar Widget -->
+            <section class="widget" id="calendar-widget">
+                <header class="widget-header calendar-header flex-col">
+                    <div id="tracking-banner" class="tracking-banner hidden">
+                        <span id="tracking-text">0 Days Left</span>
+                        <button id="cancel-track-btn" class="btn-icon" title="Stop Tracking">&times;</button>
+                    </div>
+                    <div class="row" style="width: 100%; justify-content: space-between; align-items: center;">
+                        <button id="prev-month" class="btn-icon">&larr;</button>
+                        <h2 id="month-year-display">Month Year</h2>
+                        <button id="next-month" class="btn-icon">&rarr;</button>
+                    </div>
+                </header>
+                <div class="widget-content flex-col calendar-container">
+                    <div class="calendar-days-names">
+                        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                    </div>
+                    <div id="calendar-grid" class="calendar-grid">
+                        <!-- Days dynamically injected -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Exam Tracker Widget -->
+            <section class="widget" id="exams-widget">
+                <header class="widget-header">
+                    <h2>Exam Tracker</h2>
+                </header>
+                <div class="widget-content flex-col">
+                    <form id="exam-form" class="input-group-multi">
+                        <input type="text" id="exam-name" placeholder="Exam / Subject" required autocomplete="off">
+                        <div class="row">
+                            <input type="date" id="exam-date" required>
+                            <button type="submit" class="btn-primary">Add</button>
+                        </div>
+                    </form>
+                    <ul id="exam-list" class="scrollable-list">
+                        <!-- Exams dynamically injected -->
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Productivity Tracker Widget -->
+            <section class="widget span-3 span-mobile" id="productivity-widget">
+                <header class="widget-header">
+                    <h2>Daily Productivity</h2>
+                </header>
+                <div class="widget-content" style="position: relative; height: 300px; width: 100%;">
+                    <canvas id="productivity-chart"></canvas>
+                </div>
+            </section>
+
+            <!-- Quick Notes Widget -->
+            <section class="widget" id="notes-widget">
+                <header class="widget-header">
+                    <h2>Quick Notes</h2>
+                </header>
+                <div class="widget-content flex-col" style="padding: 0;">
+                    <textarea id="quick-notes" placeholder="Jot down formulas, ideas, concepts..."
+                        class="notes-textarea"></textarea>
+                </div>
+            </section>
+
+            <!-- Study Resources Widget -->
+            <section class="widget" id="resources-widget">
+                <header class="widget-header">
+                    <h2>Study Resources</h2>
+                </header>
+                <div class="widget-content flex-col">
+                    <form id="resource-form" class="input-group">
+                        <div class="input-group-multi">
+                            <input type="text" id="resource-title" placeholder="Title (e.g. Syllabus)" required
+                                autocomplete="off">
+                            <input type="url" id="resource-url" placeholder="https://..." required autocomplete="off">
+                            <button type="submit" class="btn-primary" style="margin-top: 0.5rem;">Add Link</button>
+                        </div>
+                    </form>
+                    <ul id="resource-list" class="scrollable-list" style="margin-top: 0.5rem;">
+                        <!-- Resources dynamically injected -->
+                    </ul>
+                </div>
+            </section>
+
+            <!-- PDF Library Widget -->
+            <section class="widget" id="pdf-library-widget">
+                <header class="widget-header">
+                    <h2>PDF Viewer</h2>
+                </header>
+                <div class="widget-content flex-col">
+                    <div class="input-group">
+                        <input type="file" id="pdf-upload" accept=".pdf" style="display: none;">
+                        <button class="btn-primary" style="width: 100%;"
+                            onclick="document.getElementById('pdf-upload').click()">Open PDF File</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Reminder Modal -->
+    <div id="reminder-modal" class="modal hidden">
+        <div class="modal-content widget">
+            <header class="widget-header">
+                <h2>Add Reminder</h2>
+            </header>
+            <div class="widget-content flex-col">
+                <p>Date: <strong id="reminder-date-display"></strong></p>
+                <form id="reminder-form" class="input-group-multi">
+                    <input type="text" id="reminder-text" placeholder="What to remember?" required autocomplete="off">
+                    <div class="timer-controls" style="margin-top: 1rem;">
+                        <button type="submit" class="btn-primary">Save</button>
+                        <button type="button" id="reminder-cancel" class="btn-secondary">Cancel</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- PDF Viewer Modal -->
+    <div id="pdf-modal" class="pdf-modal hidden">
+        <header class="pdf-toolbar">
+            <div class="pdf-toolbar-group">
+                <button id="pdf-close" class="btn-secondary">Close</button>
+                <span id="pdf-title" class="pdf-title">Document Name</span>
+            </div>
+            <div class="pdf-toolbar-group">
+                <button id="pdf-prev" class="btn-icon">&larr;</button>
+                <span class="pdf-page-info">Page <span id="pdf-page-num"></span> / <span
+                        id="pdf-page-count"></span></span>
+                <button id="pdf-next" class="btn-icon">&rarr;</button>
+            </div>
+            <div class="pdf-toolbar-group">
+                <button id="tool-pen" class="mode-btn active" data-tool="pen">Pen</button>
+                <button id="tool-highlighter" class="mode-btn" data-tool="highlighter">Highlights</button>
+                <button id="tool-eraser" class="mode-btn" data-tool="eraser">Eraser</button>
+                <button id="tool-clear" class="btn-icon" style="color:var(--danger-color);" title="Clear Page Drawings">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="3 6 5 6 21 6"></polyline>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+        <div class="pdf-viewer-container" id="pdf-viewer-container">
+            <div class="canvas-wrapper">
+                <canvas id="pdf-render-canvas"></canvas>
+                <canvas id="pdf-draw-canvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden audio for timer -->
+    <audio id="timer-sound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"
+        preload="auto"></audio>
+
+    <script src="script.js"></script>
+    <script src="pdf-app.js"></script>
+</body>
+
+</html>
